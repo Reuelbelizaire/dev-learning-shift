@@ -12,9 +12,13 @@ install.packages("tidyverse")
 library(readr)
 library(dplyr)
 library(tidyverse)
-
+#desktop
 surv_2019 <- read.csv("C:/Users/pbcsc/OneDrive/Documents/dev-learning-shift/data/raw/results_2019.csv")
 surv_2026 <- read.csv("C:/Users/pbcsc/OneDrive/Documents/dev-learning-shift/data/raw/results_2026.csv")
+
+#laptop
+surv_2019<- read.csv("C:/Users/pbcsc/OneDrive/Documents/Projects/Datasets/results_2019.csv")
+surv_2026<- read.csv("C:/Users/pbcsc/OneDrive/Documents/Projects/Datasets/results_2026.csv")
 
 #2019
 head(surv_2019)
@@ -25,4 +29,14 @@ dim(surv_2019) #(88883, 85)
 head(surv_2026)
 str(surv_2026)
 dim(surv_2026) #(30903, 212)
+
+
+survey<-union(names(surv_2026),names(surv_2019))
+surv1<-intersect(names(surv_2026),names(surv_2019))
+str(surv1)
+str(survey)
+
+grep("Learn|Lang|Web|Frame|Code", names(surv_2019), value = TRUE, ignore.case = TRUE)
+
+grep("Learn|Lang|Web|Frame|Code", names(surv_2026), value = TRUE, ignore.case = TRUE)
 ```
