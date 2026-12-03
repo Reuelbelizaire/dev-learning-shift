@@ -1,0 +1,28 @@
+---
+title: "clean_survey"
+author: "Reuel"
+date: "2026-12-02"
+output: html_document
+---
+
+#library
+
+```{r}
+install.packages("tidyverse")
+library(readr)
+library(dplyr)
+library(tidyverse)
+
+surv_2019 <- read.csv("C:/Users/pbcsc/OneDrive/Documents/dev-learning-shift/data/raw/results_2019.csv")
+surv_2026 <- read.csv("C:/Users/pbcsc/OneDrive/Documents/dev-learning-shift/data/raw/results_2026.csv")
+
+#2019
+head(surv_2019)
+str(surv_2019)
+dim(surv_2019) #(88883, 85)
+
+#2026
+head(surv_2026)
+str(surv_2026)
+dim(surv_2026) #(30903, 212)
+```
