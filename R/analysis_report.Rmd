@@ -10,7 +10,77 @@ output: html_document
 
 library(dplyr)
 library(tidyverse)
+library(here)
+library(broom)
+
+harmonized_df <- read_rds(here("data", "processed", "harmonized_survey.rds"))
 
 
+# Summary table by cohort
+summary_tbl <- harmonized_df %>%
+  group_by(survey_year, learning_mode) %>%
+  summarise(
+    respondents = n(),
+    mean_languages = round(mean(n_languages), 2),
+    mean_frameworks = round(mean(n_frameworks), 2),
+    mean_total_stack = round(mean(stack_breadth), 2),
+    median_total_stack = median(stack_breadth),
+    iqr_stack = IQR(stack_breadth),
+    .groups = "drop"
+  )
+
+knitr::kable(summary_tbl, caption = "Early-Career Developer Stack Breadth by Learning Era & Mode")
+
+ggplot(harmonized_df, aes(x = learning_mode, y = stack_breadth, fill = learning_mode)) +
+  geom_violin(alpha = 0.35, color = NA, trim = TRUE, width = 0.8) +
+  geom_boxplot(width = 0.22, alpha = 0.85, outlier.alpha = 0.2, color = "grey20") +
+  stat_summary(fun = mean, geom = "point", shape = 18, size = 3.5, color = "black") +
+  scale_fill_manual(values = c(
+    "Pre-LLM Traditional" = "#64748b",
+    "2026 Non-AI Learning" = "#3b82f6",
+    "2026 AI-Assisted Learning" = "#10b981"
+  )) +
+  coord_cartesian(ylim = c(0, 28)) +
+  labs(
+    title = "Tech Stack Breadth Among Early-Career Developers (≤ 3 Years)",
+    subtitle = "Violin shows response density; box shows median & IQR; black diamond = group mean",
+    x = NULL,
+    y = "Total Languages + Web Frameworks Used"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13),
+    plot.subtitle = element_text(color = "grey35", size = 10),
+    panel.grid.major.x = element_blank(),
+    legend.position = "none"
+  )
+
+# Compare stack breadth across the 3 learning cohorts (2019 Traditional as baseline)
+harmonized_df <- harmonized_df %>%
+  mutate(learning_mode = fct_relevel(learning_mode, "Pre-LLM Traditional"))
+
+stack_model <- lm(stack_breadth ~ learning_mode + years_code, data = harmonized_df)
+
+# Tidy regression table with 95% confidence intervals
+model_results <- tidy(stack_model, conf.int = TRUE) %>%
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+
+knitr::kable(
+  model_results,
+  caption = "Linear Model Predicting Tech Stack Breadth (Controlling for Coding Years)"
+)
+
+# Non-parametric check for skewed count data
+kruskal_res <- kruskal.test(stack_breadth ~ learning_mode, data = harmonized_df) %>%
+  tidy()
+
+knitr::kable(kruskal_res, caption = "Kruskal-Wallis Test Across Learning Modes")
 ```
+## Key Findings & Interpretation
+
+Looking at developers with 3 years or less of coding experience, the ones using AI-assisted learning tools in 2026 work with a noticeably wider tech stack than both pre-LLM developers in 2019 and non-AI learners in 2026. The `2026 AI-Assisted Learning` group hits a median of **7 tools** (mean **~10.0**), compared to a median of **5 tools** (mean **~5.7**) in the `2019 Pre-LLM Traditional` baseline and **6 tools** (mean **~7.0**) for `2026 Non-AI Learning`. Both the linear regression controlling for coding experience (`lm(stack_breadth ~ learning_mode + years_code)`) and the Kruskal-Wallis test ($H = 93.47, p < 0.001$) confirm these gaps are statistically real—meaning AI-assisted learners are experimenting across a wider mix of languages and web frameworks rather than sticking to just a few tools.
+
+## Author Direction & Tool Attribution
+
+The research question comparing pre-LLM (2019) and post-LLM (2026) learning pathways on early-career tech stack breadth, the two-stage pipeline architecture (`R/clean_survey.Rmd` -> `analysis_report.Rmd`), and the analytical decisions to combine `EduOther` with `LearnCodeHow`/`LearnAIHow` while controlling for `years_code` were  made by Reuel Belizaire. Generative AI tools were used as a coding assistant to troubleshoot `here` path configurations, refine `tidyverse` expressions, and format `broom`/`ggplot2` output templates.
 

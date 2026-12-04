@@ -8,10 +8,11 @@ output: html_document
 #library
 
 ```{r}
-install.packages("tidyverse")
+install.packages("here")
 library(readr)
 library(dplyr)
 library(tidyverse)
+library(here)
 #desktop
 surv_2019 <- read.csv("C:/Users/pbcsc/OneDrive/Documents/dev-learning-shift/data/raw/results_2019.csv")
 surv_2026 <- read.csv("C:/Users/pbcsc/OneDrive/Documents/dev-learning-shift/data/raw/results_2026.csv")
@@ -31,12 +32,80 @@ str(surv_2026)
 dim(surv_2026) #(30903, 212)
 
 
-survey<-union(names(surv_2026),names(surv_2019))
-surv1<-intersect(names(surv_2026),names(surv_2019))
-str(surv1)
-str(survey)
+surv_2026 %>%
+  separate_longer_delim(LearnCodeHow, delim = ";") %>%
+  count(LearnCodeHow, sort = TRUE)
 
-grep("Learn|Lang|Web|Frame|Code", names(surv_2019), value = TRUE, ignore.case = TRUE)
+surv_2026 %>%
+  separate_longer_delim(LearnAIHow, delim = ";") %>%
+  count(LearnAIHow, sort = TRUE)
 
-grep("Learn|Lang|Web|Frame|Code", names(surv_2026), value = TRUE, ignore.case = TRUE)
+sort(unique(surv_2019$YearsCode))
+sort(unique(surv_2026$YearsCode))
+
+# convert Stack Overflow experience strings to numeric
+parse_years <- function(x) {
+  case_when(
+    x == "Less than 1 year" ~ 0.5,
+    x == "More than 50 years" ~ 51,
+    TRUE ~ suppressWarnings(as.numeric(x))
+  )
+}
+
+# Helper: count semicolon-separated tools (returns 0 if NA)
+count_tools <- function(x) {
+  if_else(is.na(x) | x == "", 0L, str_count(x, ";") + 1L)
+}
+
+# Clean 2019 Wave (Pre-LLM Baseline) 
+clean_2019 <- surv_2019 %>%
+  transmute(
+    survey_year = 2019L,
+    years_code = parse_years(YearsCode),
+    learning_raw = EduOther,
+    n_languages = count_tools(LanguageWorkedWith),
+    n_frameworks = count_tools(WebFrameWorkedWith),
+    stack_breadth = n_languages + n_frameworks,
+    learning_mode = "Pre-LLM Traditional"
+  ) %>%
+  filter(!is.na(years_code), years_code <= 3, stack_breadth > 0)
+
+# Clean 2026 Wave (Post-LLM Era)
+clean_2026 <- surv_2026 %>%
+  transmute(
+    survey_year = 2026L,
+    years_code = parse_years(YearsCode),
+    learning_raw = paste(LearnCodeHow, LearnAIHow, sep = ";"),
+    n_languages = count_tools(LanguagesHaveWorkedWith),
+    n_frameworks = count_tools(WebFrameworkHaveWorkedWith),
+    stack_breadth = n_languages + n_frameworks,
+    uses_ai_learning = str_detect(
+      coalesce(learning_raw, ""),
+      regex("AI|LLM|ChatGPT|Copilot|agent", ignore_case = TRUE)
+    ),
+    learning_mode = if_else(
+      uses_ai_learning,
+      "2026 AI-Assisted Learning",
+      "2026 Non-AI Learning"
+    )
+  ) %>%
+  select(-uses_ai_learning) %>%
+  filter(!is.na(years_code), years_code <= 3, stack_breadth > 0)
+
+# Combine & Export Pipeline Output
+clean_df <- bind_rows(clean_2019, clean_2026)
+
+# Quick EDA sanity check before saving
+clean_df %>%
+  group_by(survey_year, learning_mode) %>%
+  summarise(
+    n = n(),
+    mean_stack = round(mean(stack_breadth), 2),
+    median_stack = median(stack_breadth),
+    .groups = "drop"
+  )
+
+dir.create(here("data", "processed"), recursive = TRUE, showWarnings = FALSE)
+
+write_rds(clean_df, here("data", "processed", "harmonized_survey.rds"))
 ```
